@@ -490,9 +490,24 @@ them, on by default (`remove_marks`, §5):
   need nothing for it.
 - **Finding.** MimiLens YOLO26l (`mimilens_y26l.pt`) detects marks; only its `watermark` and
   `signature` labels count (it also finds speech bubbles, text and SFX), at a 0.2 threshold, and
-  only boxes up to 10% of the image. Marks scored 0.24 to 0.81: 0.3 at first (v1.15.0), until a
+  only small boxes in a corner (next item). Marks scored 0.24 to 0.81: 0.3 at first (v1.15.0), until a
   cutesexyrobutts mark cut off by the image's top edge scored 0.24 live. Nothing else in 44 test
   images scored over 0.14, and that one false find was a box over 19% of the image.
+- **Only in the corners (2027-01-01).** A box counts within 8% of the width from a side and 4% of
+  the height from the top or bottom, up to 4% of the image (10% anywhere before). Holographic
+  panels, floating text and apron logos had been filled as watermarks, leaving big smudges. In a
+  corner a score of 0.1 is enough (`MARK_CONF`, in the node: the Worker still sends 0.2, which also
+  reaches nodes from before this rule). Measured on 120 Anima images: 60 on base with a
+  zzzhodazzz LoRA loaded, 30 on base and 30 on Turbo without one; eight artists, mostly portrait,
+  cutesexyrobutts in landscape and square too:
+  - 65 images had a mark found (57 cutesexyrobutts, 6 tokyogenso, 2 banishment), all in a corner, at
+    most 6.8% and 2.3% in and up to 2.2% of the image: all cleaned. Three of them, small
+    cutesexyrobutts marks on Turbo at 0.15 to 0.18, were missed at 0.2;
+  - the 17 false finds at 0.2 or more scored up to 0.87, so no threshold separates them, and covered
+    0.3% to 7%, so size alone doesn't either: all now kept. At 0.1 nothing else in a corner was
+    filled.
+  - The cost: a mark along the middle of an edge, or across the picture, stays. An "@tokyogenso"
+    handle was missed before and after: the detector calls it text, like a menu board in a corner.
 - **Filling.** Each mark is filled on its own by LaMa (`big-lama.pt`, through spandrel) at full
   resolution:
   - the hole is the box grown by 8 px or 12% of its longer side, whichever is more, reaching the

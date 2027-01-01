@@ -228,7 +228,8 @@ export function injectLoras(workflow: Workflow, loras: Lora[]): LoraToggle[] {
  * an image and fills them. */
 export const REMOVE_MARKS_NODE = "ComfyGenRemoveMarks";
 // What the detector must be sure of. Marks scored 0.24 (one cut off by the image's top edge) to 0.81;
-// nothing else in 44 test images scored over 0.14, and the node drops boxes too big to be marks.
+// nothing else in 44 test images scored over 0.14. Nodes with the corner rule (2027-01) go down to
+// their own 0.1; this stays for the ones before it, which would smudge more pictures at 0.1.
 const MARK_THRESHOLD = 0.2;
 
 /** Feed every SaveImage of *workflow* through REMOVE_MARKS_NODE, so images are saved cleaned. */

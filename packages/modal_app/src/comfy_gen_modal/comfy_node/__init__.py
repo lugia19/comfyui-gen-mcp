@@ -14,7 +14,7 @@ is gone. Claude Desktop may end the extension without a chance to stop its Comfy
 killed process leaves its children running), which would otherwise hold the GPU until reboot.
 
 ComfyGenRemoveMarks (node): finds the signatures and watermarks some artist styles paint into an
-image (a YOLO detector, models/comfy_gen/MARK_DETECTOR) and fills each one with LaMa
+image's corners (a YOLO detector, models/comfy_gen/MARK_DETECTOR) and fills each one with LaMa
 (models/comfy_gen/MARK_INPAINTER) at full resolution: a crop around the mark, the mark grown a
 little as the hole, pasted back with a soft edge. An image with no mark comes back as it was; a
 missing package or model file, or any error, passes the image through with a log line, so a
@@ -156,15 +156,23 @@ MARK_LABELS = ("watermark", "signature")  # not text or speech bubbles: those ma
 # (strokes run past the box, more so on bigger marks), out to the image's edge when within EDGE of it.
 GROW_MIN, GROW_SHARE, EDGE = 8, 0.12, 24
 FEATHER = 6  # the pasted fill's soft edge, in pixels
-# A box bigger than this share of the image is not a mark: the largest real one seen was about 1%,
-# the one false find (at 0.14) about 19%, which would have repainted most of the image's bottom.
-MAX_SHARE = 0.1
+# Only a small box in a corner is a mark: the detector also takes holograms, floating text and logos
+# on clothes for watermarks, as surely as real ones (up to 0.87), and filling those smudges the
+# picture. Real marks were within 6.8% of the width from a side and 2.3% of the height from the top
+# or bottom, and up to 2.2% of the image; the false ones sat further in, at 0.3% to 7%.
+CORNER_X, CORNER_Y = 0.08, 0.04
+MAX_SHARE = 0.04
+# How sure the detector must be, at most: in a corner, small faint marks score down to 0.15. Here and
+# not in the Worker's threshold (0.2), which also reaches nodes from before the corner rule.
+MARK_CONF = 0.1
 
 
-def mark_sized(box, width, height):
-    """Whether box [x0, y0, x1, y1] is small enough to be a signature or watermark."""
+def is_mark(box, width, height):
+    """Whether box [x0, y0, x1, y1] is where a signature or watermark goes, a corner of the image, and
+    small enough to be one."""
     x0, y0, x1, y1 = box
-    return (x1 - x0) * (y1 - y0) <= MAX_SHARE * width * height
+    in_corner = min(x0, width - x1) <= CORNER_X * width and min(y0, height - y1) <= CORNER_Y * height
+    return in_corner and (x1 - x0) * (y1 - y0) <= MAX_SHARE * width * height
 
 
 def merge_boxes(boxes):
@@ -270,9 +278,9 @@ def remove_marks(images, threshold):
     for image in images:
         height, width = image.shape[:2]
         rgb = Image.fromarray((image[..., :3].cpu().numpy() * 255).round().astype(np.uint8))
-        found = detector.predict(rgb, conf=threshold, device=device, verbose=False)[0]
+        found = detector.predict(rgb, conf=min(threshold, MARK_CONF), device=device, verbose=False)[0]
         boxes = [[int(v) for v in b] for c, b in zip(found.boxes.cls.tolist(), found.boxes.xyxy.tolist()) if found.names[int(c)] in MARK_LABELS]
-        boxes = [b for b in boxes if mark_sized(b, width, height)]
+        boxes = [b for b in boxes if is_mark(b, width, height)]
         if not boxes:
             out.append(image)
             continue

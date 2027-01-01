@@ -69,7 +69,7 @@ def test_pid_alive():
 
 # ── Removing signatures and watermarks: the box arithmetic (the node itself needs ComfyUI) ──
 
-from comfy_gen_modal.comfy_node import ComfyGenRemoveMarks, crop_box, hole_box, mark_sized, merge_boxes
+from comfy_gen_modal.comfy_node import ComfyGenRemoveMarks, crop_box, hole_box, is_mark, merge_boxes
 
 
 def test_one_mark_found_twice_is_filled_once():
@@ -96,10 +96,21 @@ def test_the_node_never_fails_an_image():
     assert ComfyGenRemoveMarks().run(images) == (images,)
 
 
-def test_only_mark_sized_boxes_count():
-    # The largest real mark seen (a watermark) against the one false find, on a 1536 x 1536 image.
-    assert mark_sized([2, 0, 373, 65], 1536, 1536)
-    assert not mark_sized([263, 1119, 1361, 1536], 1536, 1536)
+def test_only_small_boxes_in_a_corner_are_marks():
+    # Real marks: Patreon links in three corners, a stamp a little in from one, a signature.
+    assert is_mark([1, 0, 581, 85], 1344, 1792)
+    assert is_mark([820, 0, 1340, 97], 1344, 1792)
+    assert is_mark([4, 1717, 577, 1789], 1344, 1792)
+    assert is_mark([76, 1618, 228, 1776], 1344, 1792)
+    assert is_mark([6, 1420, 188, 1506], 1536, 1536)
+    # Holograms and floating text taken for watermarks: at a side, near a corner, inside the image.
+    assert not is_mark([10, 597, 438, 973], 1344, 1792)
+    assert not is_mark([898, 362, 1343, 742], 1344, 1792)
+    assert not is_mark([130, 80, 514, 355], 1344, 1792)
+    assert not is_mark([423, 302, 597, 565], 1344, 1792)
+    assert not is_mark([179, 645, 366, 721], 1344, 1792)
+    # In a corner, but too big.
+    assert not is_mark([0, 0, 445, 702], 1344, 1792)
 
 
 # ── Redrawing part of an image: the geometry here; the tensor parts where torch is installed ──
